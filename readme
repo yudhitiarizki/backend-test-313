@@ -1,0 +1,966 @@
+// ============================================================
+// STRUKTUR FOLDER PROJECT
+// ============================================================
+/_
+learning-course-api/
+├── config/
+│ └── database.js
+├── models/
+│ ├── index.js
+│ ├── Course.js
+│ └── Question.js
+├── controllers/
+│ ├── courseController.js
+│ └── questionController.js
+├── routes/
+│ ├── index.js
+│ ├── courseRoutes.js
+│ └── questionRoutes.js
+├── migrations/
+│ ├── 20241228000001-create-courses.js
+│ └── 20241228000002-create-questions.js
+├── seeders/
+│ └── 20241228000003-demo-data.js
+├── middleware/
+│ └── errorHandler.js
+├── .env
+├── .env.example
+├── .sequelizerc
+├── package.json
+└── server.js
+_/
+
+// ============================================================
+// FILE: package.json
+// ============================================================
+/_
+{
+"name": "learning-course-api",
+"version": "1.0.0",
+"description": "API for Learning Course Management",
+"main": "server.js",
+"scripts": {
+"start": "node server.js",
+"dev": "nodemon server.js",
+"migrate": "sequelize-cli db:migrate",
+"migrate:undo": "sequelize-cli db:migrate:undo",
+"seed": "sequelize-cli db:seed:all",
+"seed:undo": "sequelize-cli db:seed:undo:all"
+},
+"dependencies": {
+"express": "^4.18.2",
+"mysql2": "^3.6.5",
+"sequelize": "^6.35.2",
+"dotenv": "^16.3.1",
+"cors": "^2.8.5"
+},
+"devDependencies": {
+"nodemon": "^3.0.2",
+"sequelize-cli": "^6.6.2"
+}
+}
+_/
+
+// ============================================================
+// FILE: .env.example
+// ============================================================
+/\*
+NODE_ENV=development
+PORT=3000
+
+DB_HOST=localhost
+DB_PORT=3306
+DB_NAME=learning_course_db
+DB_USER=root
+DB_PASSWORD=your_password
+\*/
+
+// ============================================================
+// FILE: .sequelizerc
+// ============================================================
+/\*
+const path = require('path');
+
+module.exports = {
+'config': path.resolve('config', 'database.js'),
+'models-path': path.resolve('models'),
+'seeders-path': path.resolve('seeders'),
+'migrations-path': path.resolve('migrations')
+};
+\*/
+
+// ============================================================
+// FILE: config/database.js
+// ============================================================
+require('dotenv').config();
+
+module.exports = {
+development: {
+username: process.env.DB_USER || 'root',
+password: process.env.DB_PASSWORD || '',
+database: process.env.DB_NAME || 'learning_course_db',
+host: process.env.DB_HOST || 'localhost',
+port: process.env.DB_PORT || 3306,
+dialect: 'mysql',
+logging: false,
+timezone: '+07:00',
+define: {
+timestamps: true,
+underscored: true
+}
+},
+test: {
+username: process.env.DB_USER || 'root',
+password: process.env.DB_PASSWORD || '',
+database: process.env.DB_NAME + '\_test' || 'learning_course_db_test',
+host: process.env.DB_HOST || 'localhost',
+port: process.env.DB_PORT || 3306,
+dialect: 'mysql',
+logging: false
+},
+production: {
+username: process.env.DB_USER,
+password: process.env.DB_PASSWORD,
+database: process.env.DB_NAME,
+host: process.env.DB_HOST,
+port: process.env.DB_PORT,
+dialect: 'mysql',
+logging: false,
+pool: {
+max: 5,
+min: 0,
+acquire: 30000,
+idle: 10000
+}
+}
+};
+
+// ============================================================
+// FILE: migrations/20241228000001-create-courses.js
+// ============================================================
+/\*
+'use strict';
+
+module.exports = {
+up: async (queryInterface, Sequelize) => {
+await queryInterface.createTable('courses', {
+id: {
+type: Sequelize.BIGINT,
+primaryKey: true,
+autoIncrement: true,
+allowNull: false
+},
+title: {
+type: Sequelize.STRING(255),
+allowNull: false
+},
+created_at: {
+type: Sequelize.DATE,
+allowNull: false,
+defaultValue: Sequelize.literal('CURRENT_TIMESTAMP')
+},
+updated_at: {
+type: Sequelize.DATE,
+allowNull: false,
+defaultValue: Sequelize.literal('CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP')
+}
+});
+
+    // Add index for better performance
+    await queryInterface.addIndex('courses', ['created_at']);
+
+},
+
+down: async (queryInterface, Sequelize) => {
+await queryInterface.dropTable('courses');
+}
+};
+\*/
+
+// ============================================================
+// FILE: migrations/20241228000002-create-questions.js
+// ============================================================
+/\*
+'use strict';
+
+module.exports = {
+up: async (queryInterface, Sequelize) => {
+await queryInterface.createTable('questions', {
+id: {
+type: Sequelize.BIGINT,
+primaryKey: true,
+autoIncrement: true,
+allowNull: false
+},
+course_id: {
+type: Sequelize.BIGINT,
+allowNull: false,
+references: {
+model: 'courses',
+key: 'id'
+},
+onUpdate: 'CASCADE',
+onDelete: 'CASCADE'
+},
+type: {
+type: Sequelize.ENUM('pilihan-ganda', 'essay'),
+allowNull: false
+},
+question: {
+type: Sequelize.TEXT,
+allowNull: false
+},
+options: {
+type: Sequelize.JSON,
+allowNull: true,
+comment: 'Array of options for multiple choice questions'
+},
+correct_answers: {
+type: Sequelize.JSON,
+allowNull: false,
+comment: 'Array of correct answer IDs or text'
+},
+order_number: {
+type: Sequelize.INTEGER,
+allowNull: false,
+defaultValue: 0
+},
+created_at: {
+type: Sequelize.DATE,
+allowNull: false,
+defaultValue: Sequelize.literal('CURRENT_TIMESTAMP')
+},
+updated_at: {
+type: Sequelize.DATE,
+allowNull: false,
+defaultValue: Sequelize.literal('CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP')
+}
+});
+
+    // Add indexes
+    await queryInterface.addIndex('questions', ['course_id']);
+    await queryInterface.addIndex('questions', ['type']);
+    await queryInterface.addIndex('questions', ['course_id', 'order_number']);
+
+},
+
+down: async (queryInterface, Sequelize) => {
+await queryInterface.dropTable('questions');
+}
+};
+\*/
+
+// ============================================================
+// FILE: models/index.js
+// ============================================================
+const fs = require('fs');
+const path = require('path');
+const Sequelize = require('sequelize');
+const basename = path.basename(**filename);
+const env = process.env.NODE_ENV || 'development';
+const config = require(**dirname + '/../config/database.js')[env];
+const db = {};
+
+let sequelize;
+if (config.use_env_variable) {
+sequelize = new Sequelize(process.env[config.use_env_variable], config);
+} else {
+sequelize = new Sequelize(config.database, config.username, config.password, config);
+}
+
+fs
+.readdirSync(**dirname)
+.filter(file => {
+return (file.indexOf('.') !== 0) && (file !== basename) && (file.slice(-3) === '.js');
+})
+.forEach(file => {
+const model = require(path.join(**dirname, file))(sequelize, Sequelize.DataTypes);
+db[model.name] = model;
+});
+
+Object.keys(db).forEach(modelName => {
+if (db[modelName].associate) {
+db[modelName].associate(db);
+}
+});
+
+db.sequelize = sequelize;
+db.Sequelize = Sequelize;
+
+module.exports = db;
+
+// ============================================================
+// FILE: models/Course.js
+// ============================================================
+/\*
+'use strict';
+const { Model } = require('sequelize');
+
+module.exports = (sequelize, DataTypes) => {
+class Course extends Model {
+static associate(models) {
+Course.hasMany(models.Question, {
+foreignKey: 'course_id',
+as: 'questions',
+onDelete: 'CASCADE'
+});
+}
+
+    toJSON() {
+      const values = Object.assign({}, this.get());
+
+      // Convert timestamps to milliseconds
+      if (values.created_at) {
+        values.createdAt = new Date(values.created_at).getTime();
+        delete values.created_at;
+      }
+      if (values.updated_at) {
+        delete values.updated_at;
+      }
+
+      return values;
+    }
+
+}
+
+Course.init({
+id: {
+type: DataTypes.BIGINT,
+primaryKey: true,
+autoIncrement: true
+},
+title: {
+type: DataTypes.STRING(255),
+allowNull: false,
+validate: {
+notEmpty: {
+msg: 'Title tidak boleh kosong'
+},
+len: {
+args: [1, 255],
+msg: 'Title harus antara 1-255 karakter'
+}
+}
+}
+}, {
+sequelize,
+modelName: 'Course',
+tableName: 'courses',
+underscored: true,
+timestamps: true
+});
+
+return Course;
+};
+\*/
+
+// ============================================================
+// FILE: models/Question.js
+// ============================================================
+/\*
+'use strict';
+const { Model } = require('sequelize');
+
+module.exports = (sequelize, DataTypes) => {
+class Question extends Model {
+static associate(models) {
+Question.belongsTo(models.Course, {
+foreignKey: 'course_id',
+as: 'course'
+});
+}
+
+    toJSON() {
+      const values = Object.assign({}, this.get());
+
+      // Remove timestamps
+      delete values.created_at;
+      delete values.updated_at;
+      delete values.course_id;
+      delete values.order_number;
+
+      // Parse JSON fields if they're strings
+      if (typeof values.options === 'string') {
+        values.options = JSON.parse(values.options);
+      }
+      if (typeof values.correct_answers === 'string') {
+        values.correctAnswers = JSON.parse(values.correct_answers);
+      } else {
+        values.correctAnswers = values.correct_answers;
+      }
+
+      delete values.correct_answers;
+
+      return values;
+    }
+
+}
+
+Question.init({
+id: {
+type: DataTypes.BIGINT,
+primaryKey: true,
+autoIncrement: true
+},
+course_id: {
+type: DataTypes.BIGINT,
+allowNull: false,
+references: {
+model: 'courses',
+key: 'id'
+}
+},
+type: {
+type: DataTypes.ENUM('pilihan-ganda', 'essay'),
+allowNull: false,
+validate: {
+isIn: {
+args: [['pilihan-ganda', 'essay']],
+msg: 'Type harus pilihan-ganda atau essay'
+}
+}
+},
+question: {
+type: DataTypes.TEXT,
+allowNull: false,
+validate: {
+notEmpty: {
+msg: 'Question tidak boleh kosong'
+}
+}
+},
+options: {
+type: DataTypes.JSON,
+allowNull: true,
+get() {
+const rawValue = this.getDataValue('options');
+return rawValue ? (typeof rawValue === 'string' ? JSON.parse(rawValue) : rawValue) : null;
+}
+},
+correct_answers: {
+type: DataTypes.JSON,
+allowNull: false,
+get() {
+const rawValue = this.getDataValue('correct_answers');
+return rawValue ? (typeof rawValue === 'string' ? JSON.parse(rawValue) : rawValue) : [];
+}
+},
+order_number: {
+type: DataTypes.INTEGER,
+allowNull: false,
+defaultValue: 0
+}
+}, {
+sequelize,
+modelName: 'Question',
+tableName: 'questions',
+underscored: true,
+timestamps: true
+});
+
+return Question;
+};
+\*/
+
+// ============================================================
+// FILE: controllers/courseController.js
+// ============================================================
+/\*
+const { Course, Question } = require('../models');
+
+const courseController = {
+// Get all courses
+async getAllCourses(req, res, next) {
+try {
+const courses = await Course.findAll({
+attributes: ['id', 'title', 'created_at'],
+include: [{
+model: Question,
+as: 'questions',
+attributes: ['id']
+}],
+order: [['created_at', 'DESC']]
+});
+
+      const formattedCourses = courses.map(course => ({
+        id: course.id.toString(),
+        title: course.title,
+        questionCount: course.questions.length,
+        createdAt: new Date(course.created_at).getTime()
+      }));
+
+      res.status(200).json({
+        success: true,
+        data: formattedCourses,
+        total: formattedCourses.length
+      });
+    } catch (error) {
+      next(error);
+    }
+
+},
+
+// Get course by ID
+async getCourseById(req, res, next) {
+try {
+const { id } = req.params;
+
+      const course = await Course.findByPk(id, {
+        include: [{
+          model: Question,
+          as: 'questions',
+          attributes: { exclude: ['course_id', 'created_at', 'updated_at', 'order_number'] }
+        }]
+      });
+
+      if (!course) {
+        return res.status(404).json({
+          success: false,
+          message: 'Course tidak ditemukan'
+        });
+      }
+
+      const formattedCourse = {
+        id: course.id.toString(),
+        title: course.title,
+        questions: course.questions.map(q => q.toJSON()),
+        createdAt: new Date(course.created_at).getTime()
+      };
+
+      res.status(200).json({
+        success: true,
+        data: formattedCourse
+      });
+    } catch (error) {
+      next(error);
+    }
+
+},
+
+// Create new course
+async createCourse(req, res, next) {
+try {
+const { title } = req.body;
+
+      if (!title || title.trim() === '') {
+        return res.status(400).json({
+          success: false,
+          message: 'Title wajib diisi'
+        });
+      }
+
+      const course = await Course.create({ title: title.trim() });
+
+      res.status(201).json({
+        success: true,
+        message: 'Course berhasil dibuat',
+        data: {
+          id: course.id.toString(),
+          title: course.title,
+          questions: [],
+          createdAt: new Date(course.created_at).getTime()
+        }
+      });
+    } catch (error) {
+      next(error);
+    }
+
+},
+
+// Update course
+async updateCourse(req, res, next) {
+try {
+const { id } = req.params;
+const { title } = req.body;
+
+      if (!title || title.trim() === '') {
+        return res.status(400).json({
+          success: false,
+          message: 'Title wajib diisi'
+        });
+      }
+
+      const course = await Course.findByPk(id);
+      if (!course) {
+        return res.status(404).json({
+          success: false,
+          message: 'Course tidak ditemukan'
+        });
+      }
+
+      await course.update({ title: title.trim() });
+
+      res.status(200).json({
+        success: true,
+        message: 'Course berhasil diupdate',
+        data: {
+          id: course.id.toString(),
+          title: course.title,
+          createdAt: new Date(course.created_at).getTime()
+        }
+      });
+    } catch (error) {
+      next(error);
+    }
+
+},
+
+// Delete course
+async deleteCourse(req, res, next) {
+try {
+const { id } = req.params;
+
+      const course = await Course.findByPk(id);
+      if (!course) {
+        return res.status(404).json({
+          success: false,
+          message: 'Course tidak ditemukan'
+        });
+      }
+
+      await course.destroy();
+
+      res.status(200).json({
+        success: true,
+        message: 'Course berhasil dihapus'
+      });
+    } catch (error) {
+      next(error);
+    }
+
+}
+};
+
+module.exports = courseController;
+\*/
+
+// ============================================================
+// FILE: controllers/questionController.js
+// ============================================================
+/\*
+const { Question, Course } = require('../models');
+
+const questionController = {
+// Add question to course
+async addQuestion(req, res, next) {
+try {
+const { id } = req.params;
+const { type, question, options, correctAnswers } = req.body;
+
+      // Check if course exists
+      const course = await Course.findByPk(id);
+      if (!course) {
+        return res.status(404).json({
+          success: false,
+          message: 'Course tidak ditemukan'
+        });
+      }
+
+      // Validation
+      if (!['pilihan-ganda', 'essay'].includes(type)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Type harus "pilihan-ganda" atau "essay"'
+        });
+      }
+
+      if (!question || question.trim() === '') {
+        return res.status(400).json({
+          success: false,
+          message: 'Question wajib diisi'
+        });
+      }
+
+      if (type === 'pilihan-ganda') {
+        if (!options || !Array.isArray(options) || options.length < 2) {
+          return res.status(400).json({
+            success: false,
+            message: 'Pilihan ganda harus memiliki minimal 2 options'
+          });
+        }
+
+        if (!correctAnswers || !Array.isArray(correctAnswers) || correctAnswers.length === 0) {
+          return res.status(400).json({
+            success: false,
+            message: 'Pilihan ganda harus memiliki minimal 1 jawaban benar'
+          });
+        }
+
+        const optionIds = options.map(opt => opt.id);
+        const invalidAnswers = correctAnswers.filter(ans => !optionIds.includes(ans));
+        if (invalidAnswers.length > 0) {
+          return res.status(400).json({
+            success: false,
+            message: 'Jawaban benar harus sesuai dengan option yang tersedia'
+          });
+        }
+      }
+
+      if (type === 'essay') {
+        if (!correctAnswers || !Array.isArray(correctAnswers) || correctAnswers.length === 0) {
+          return res.status(400).json({
+            success: false,
+            message: 'Essay harus memiliki minimal 1 jawaban benar'
+          });
+        }
+      }
+
+      // Get max order number
+      const maxOrder = await Question.max('order_number', { where: { course_id: id } }) || 0;
+
+      // Create question
+      const newQuestion = await Question.create({
+        course_id: id,
+        type,
+        question: question.trim(),
+        options: type === 'pilihan-ganda' ? options : null,
+        correct_answers: correctAnswers,
+        order_number: maxOrder + 1
+      });
+
+      res.status(201).json({
+        success: true,
+        message: 'Question berhasil ditambahkan',
+        data: newQuestion.toJSON()
+      });
+    } catch (error) {
+      next(error);
+    }
+
+},
+
+// Delete question
+async deleteQuestion(req, res, next) {
+try {
+const { courseId, questionId } = req.params;
+
+      const question = await Question.findOne({
+        where: { id: questionId, course_id: courseId }
+      });
+
+      if (!question) {
+        return res.status(404).json({
+          success: false,
+          message: 'Question tidak ditemukan'
+        });
+      }
+
+      await question.destroy();
+
+      res.status(200).json({
+        success: true,
+        message: 'Question berhasil dihapus'
+      });
+    } catch (error) {
+      next(error);
+    }
+
+}
+};
+
+module.exports = questionController;
+\*/
+
+// ============================================================
+// FILE: routes/courseRoutes.js
+// ============================================================
+/\*
+const express = require('express');
+const router = express.Router();
+const courseController = require('../controllers/courseController');
+
+router.get('/', courseController.getAllCourses);
+router.get('/:id', courseController.getCourseById);
+router.post('/', courseController.createCourse);
+router.put('/:id', courseController.updateCourse);
+router.delete('/:id', courseController.deleteCourse);
+
+module.exports = router;
+\*/
+
+// ============================================================
+// FILE: routes/questionRoutes.js
+// ============================================================
+/\*
+const express = require('express');
+const router = express.Router();
+const questionController = require('../controllers/questionController');
+
+router.post('/:id/questions', questionController.addQuestion);
+router.delete('/:courseId/questions/:questionId', questionController.deleteQuestion);
+
+module.exports = router;
+\*/
+
+// ============================================================
+// FILE: routes/index.js
+// ============================================================
+/\*
+const express = require('express');
+const router = express.Router();
+const courseRoutes = require('./courseRoutes');
+const questionRoutes = require('./questionRoutes');
+
+// Mount routes
+router.use('/courses', courseRoutes);
+router.use('/courses', questionRoutes);
+
+module.exports = router;
+\*/
+
+// ============================================================
+// FILE: middleware/errorHandler.js
+// ============================================================
+/\*
+const errorHandler = (err, req, res, next) => {
+console.error('Error:', err);
+
+// Sequelize validation error
+if (err.name === 'SequelizeValidationError') {
+return res.status(400).json({
+success: false,
+message: 'Validation error',
+errors: err.errors.map(e => ({
+field: e.path,
+message: e.message
+}))
+});
+}
+
+// Sequelize unique constraint error
+if (err.name === 'SequelizeUniqueConstraintError') {
+return res.status(400).json({
+success: false,
+message: 'Data already exists',
+errors: err.errors.map(e => ({
+field: e.path,
+message: e.message
+}))
+});
+}
+
+// Sequelize foreign key constraint error
+if (err.name === 'SequelizeForeignKeyConstraintError') {
+return res.status(400).json({
+success: false,
+message: 'Invalid reference to related data'
+});
+}
+
+// Default error
+res.status(err.status || 500).json({
+success: false,
+message: err.message || 'Internal server error',
+...(process.env.NODE_ENV === 'development' && { stack: err.stack })
+});
+};
+
+module.exports = errorHandler;
+\*/
+
+// ============================================================
+// FILE: server.js
+// ============================================================
+require('dotenv').config();
+const express = require('express');
+const cors = require('cors');
+const { sequelize } = require('./models');
+const routes = require('./routes');
+const errorHandler = require('./middleware/errorHandler');
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+// Middleware
+app.use(cors());
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// Routes
+app.get('/', (req, res) => {
+res.json({
+message: 'Learning Course API',
+version: '1.0.0',
+endpoints: {
+'GET /api/courses': 'Get all courses',
+'GET /api/courses/:id': 'Get course detail',
+'POST /api/courses': 'Create new course',
+'PUT /api/courses/:id': 'Update course',
+'DELETE /api/courses/:id': 'Delete course',
+'POST /api/courses/:id/questions': 'Add question to course',
+'DELETE /api/courses/:courseId/questions/:questionId': 'Delete question'
+}
+});
+});
+
+app.use('/api', routes);
+
+// Error handler (must be last)
+app.use(errorHandler);
+
+// Database connection and server start
+sequelize.authenticate()
+.then(() => {
+console.log('✓ Database connection established successfully');
+app.listen(PORT, () => {
+console.log(`✓ Server running on http://localhost:${PORT}`);
+console.log(`✓ Environment: ${process.env.NODE_ENV || 'development'}`);
+});
+})
+.catch(err => {
+console.error('✗ Unable to connect to database:', err);
+process.exit(1);
+});
+
+module.exports = app;
+
+// ============================================================
+// FILE: seeders/20241228000003-demo-data.js
+// ============================================================
+/\*
+'use strict';
+
+module.exports = {
+up: async (queryInterface, Sequelize) => {
+// Insert demo course
+const [courseId] = await queryInterface.bulkInsert('courses', [{
+title: 'Distribution Transformation',
+created_at: new Date(),
+updated_at: new Date()
+}], { returning: true });
+
+    // Insert demo questions
+    await queryInterface.bulkInsert('questions', [
+      {
+        course_id: courseId,
+        type: 'pilihan-ganda',
+        question: 'Apakah aku keren bro?',
+        options: JSON.stringify([
+          { id: 'opt_1766920472156_0', text: 'ya' },
+          { id: 'opt_1766920472156_1', text: 'tidak' }
+        ]),
+        correct_answers: JSON.stringify(['opt_1766920472156_0']),
+        order_number: 1,
+        created_at: new Date(),
+        updated_at: new Date()
+      },
+      {
+        course_id: courseId,
+        type: 'essay',
+        question: 'Apakah aku ini?',
+        options: null,
+        correct_answers: JSON.stringify(['Kamu adalah manusia']),
+        order_number: 2,
+        created_at: new Date(),
+        updated_at: new Date()
+      }
+    ]);
+
+},
+
+down: async (queryInterface, Sequelize) => {
+await queryInterface.bulkDelete('questions', null, {});
+await queryInterface.bulkDelete('courses', null, {});
+}
+};
+\*/
