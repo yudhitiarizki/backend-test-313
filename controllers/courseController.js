@@ -20,7 +20,7 @@ const courseController = {
         id: course.id.toString(),
         title: course.title,
         questionCount: course.questions.length,
-        createdAt: new Date(course.created_at).getTime(),
+        createdAt: course?.dataValues?.created_at,
       }));
 
       res.status(200).json({
@@ -44,12 +44,7 @@ const courseController = {
             model: Question,
             as: "questions",
             attributes: {
-              exclude: [
-                "course_id",
-                "created_at",
-                "updated_at",
-                "order_number",
-              ],
+              exclude: ["course_id", "updated_at", "order_number"],
             },
           },
         ],
